@@ -1,0 +1,253 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,bm,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,allcolors=blue]{hyperref}
+
+\newcommand{\E}{\operatorname{E}}
+\renewcommand{\Pr}{\operatorname{P}}
+\newcommand{\indep}{\perp\!\!\!\perp}
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+\theoremstyle{definition}
+\newtheorem{assumption}{Assumption}
+\newtheorem{remark}{Remark}
+\theoremstyle{plain}
+\newtheorem{proposition}{Proposition}
+
+\title{Methods: transporting an allowability-standardized disparity in incident cardiovascular disease between sexual-minority and heterosexual adults to the US adult population}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Setting and data}
+
+We combine two data sources. The \emph{source survey} is a repeated cross-sectional survey of US adults fielded in each of the years $K \in \{2021, 2022, 2023\}$, with independent samples each year, that measures sexual orientation, demographic and socioeconomic covariates, and an indicator of incident cardiovascular disease (CVD) in the past year. The \emph{target survey} is the National Health Interview Survey (NHIS) Sample Adult file for the same three years, which measures sexual orientation and the same covariates for a probability sample of the civilian non-institutionalized US adult population, but not CVD incidence. Each NHIS respondent $i$ carries a sampling weight $\omega_i$, the inverse of the inclusion probability after non-response and post-stratification adjustment, together with pseudo-stratum and pseudo-PSU identifiers.
+
+Let $S$ indicate the data source, $S=1$ for the source survey and $S=0$ for the target survey; $G \in \{0,1\}$ denote sexual orientation, $G=1$ for lesbian, gay, bisexual or another sexual-minority identity and $G=0$ for heterosexual; $X$ denote the \emph{allowable} covariates age, sex and race/ethnicity; $W$ denote the \emph{non-allowable} covariates, here socioeconomic position (education, family income relative to the poverty threshold and health-insurance coverage); and $Y \in \{0,1\}$ denote incident CVD. The outcome $Y$ is observed only when $S=1$; $(G, X, W)$ are observed in both sources. Throughout, $\E_S(\cdot) = \E(\cdot \mid S=1)$ and $\E_T(\cdot) = \E(\cdot \mid S=0)$ denote expectations in the source population and in the US adult population represented by NHIS, respectively, and
+\begin{equation}
+  m_g(x, w) = \E(Y \mid G=g, X=x, W=w, S=1), \qquad g \in \{0,1\},
+  \label{eq:m}
+\end{equation}
+denotes the group-specific outcome regression in the source survey.
+
+The distinction between $X$ and $W$ follows \citet{jackson2021} and \citet{jackson2025}: allowable covariates are those whose differential distribution across groups is not itself considered inequitable, so the disparity is measured between groups that are balanced on them; non-allowable covariates are those through which disadvantage is understood to operate, so they are deliberately left unbalanced. Socioeconomic position is a canonical non-allowable covariate.
+
+\section{Estimand}
+
+The parameter of interest is the disparity in the risk of incident CVD between sexual-minority and heterosexual adults in the US adult population, with heterosexual adults standardized to the distribution of allowable covariates among sexual-minority adults,
+\begin{equation}
+  \psi_T \;=\; \E_T(Y \mid G=1) \;-\; \E_T\bigl\{\E_T(Y \mid G=0, X) \,\big|\, G=1\bigr\}.
+  \label{eq:psiT}
+\end{equation}
+The second term is the mean risk that heterosexual adults would have if their age, sex and race/ethnicity distribution matched that of sexual-minority adults; no counterfactual intervention on $G$ or $W$ is implied, so $\psi_T$ is a descriptive contrast between similarly situated groups \citep{jackson2025}. It is the population analogue of the source-survey estimand
+\begin{equation}
+  \psi_S \;=\; \E_S(Y \mid G=1) \;-\; \E_S\bigl\{\E_S(Y \mid G=0, X) \,\big|\, G=1\bigr\},
+  \label{eq:psiS}
+\end{equation}
+which is what an outcome-allowability-weighted or matched analysis of the source survey alone estimates.
+
+Because $W$ is not in the conditioning set of \eqref{eq:psiT}, each group retains its own socioeconomic distribution and the part of the disparity that operates through socioeconomic position is retained. The alternative estimand in which socioeconomic position is also treated as allowable,
+\begin{equation}
+  \psi_T^{\mathrm{eq}} \;=\; \E_T(Y \mid G=1) \;-\; \E_T\bigl\{\E_T(Y \mid G=0, X, W) \,\big|\, G=1\bigr\},
+  \label{eq:psieq}
+\end{equation}
+assigns heterosexual adults the socioeconomic distribution of sexual-minority adults and removes that part. The difference
+\begin{equation}
+  \psi_T - \psi_T^{\mathrm{eq}} \;=\; \E_T\Bigl[\, \E_T\{\,m_0(X,W) \mid G=1, X\} - \E_T\{\,m_0(X,W) \mid G=0, X\} \,\Big|\, G=1 \Bigr]
+  \label{eq:pathway}
+\end{equation}
+is the portion of the disparity attributable to group differences in socioeconomic position within strata of allowable covariates. We report $\psi_T$ as the primary estimand and $\psi_T^{\mathrm{eq}}$ as a secondary, clearly labelled quantity. Year-specific estimands $\psi_{T,k}$ replace $\E_T$ and $\E_S$ by their year-$k$ versions; the pooled estimand treats the three cross-sections as one population.
+
+\section{Identification}
+
+The estimand \eqref{eq:psiT} is defined in the target population, where $Y$ is not observed. Its identification from the source outcome regression \eqref{eq:m} requires the following conditions.
+
+\begin{assumption}[Conditional transportability of the outcome regression]\label{a:transport}
+For $g \in \{0,1\}$ and all $(x,w)$ in the support of $(X,W)$ given $G=g$ in the target population,
+\[
+  \E(Y \mid G=g, X=x, W=w, S=0) \;=\; \E(Y \mid G=g, X=x, W=w, S=1) \;=\; m_g(x,w).
+\]
+\end{assumption}
+
+\begin{assumption}[Positivity of source participation]\label{a:pos1}
+$\Pr(S=1 \mid G=g, X=x, W=w) > 0$ whenever $\Pr(G=g, X=x, W=w \mid S=0) > 0$.
+\end{assumption}
+
+\begin{assumption}[Positivity of group overlap on allowables]\label{a:pos2}
+$\Pr(G=0 \mid X=x, S=0) > 0$ whenever $\Pr(X=x \mid G=1, S=0) > 0$.
+\end{assumption}
+
+\begin{assumption}[Comparable measurement]\label{a:measure}
+$G$, $X$ and $W$ are measured on the same scale, and sexual orientation is elicited in a comparable mode, in both surveys.
+\end{assumption}
+
+\begin{assumption}[Ignorable target design given the weights]\label{a:design}
+Weighted means of functions of $(G, X, W)$ in the NHIS sample, with weights $\omega_i$, are consistent for the corresponding means in the US adult population.
+\end{assumption}
+
+Assumption~\ref{a:transport} is a mean-exchangeability condition over the source indicator \emph{within} sexual-orientation group and within strata of both the allowable and the non-allowable covariates. It permits the joint distribution of $(G, X, W)$ to differ arbitrarily between the two populations, including socioeconomic selection into the source survey that differs by sexual orientation, and it does not require $W$ to be balanced across groups. Assumption~\ref{a:measure} deserves emphasis in this application because sexual-minority identification is markedly more common under private self-administration than under interviewer administration.
+
+\begin{proposition}[Identification]\label{prop:id}
+Under Assumptions~\ref{a:transport}--\ref{a:design},
+\begin{equation}
+  \psi_T \;=\; \E_T\bigl\{\,m_1(X,W) \,\big|\, G=1\bigr\} \;-\; \E_T\Bigl[\,\E_T\bigl\{\,m_0(X,W) \,\big|\, G=0, X\bigr\} \,\Big|\, G=1\Bigr].
+  \label{eq:gform}
+\end{equation}
+Equivalently, with the \emph{transport odds} and \emph{target allowability odds}
+\begin{equation}
+  t_g(x,w) = \frac{\Pr(S=0 \mid G=g, X=x, W=w)}{\Pr(S=1 \mid G=g, X=x, W=w)}, \qquad
+  a(x) = \frac{\Pr(G=1 \mid X=x, S=0)}{\Pr(G=0 \mid X=x, S=0)},
+  \label{eq:odds}
+\end{equation}
+\begin{equation}
+  \psi_T \;=\; \frac{\E\{\,t_1(X,W)\,Y \mid G=1, S=1\}}{\E\{\,t_1(X,W) \mid G=1, S=1\}}
+  \;-\; \frac{\E\{\,a(X)\,t_0(X,W)\,Y \mid G=0, S=1\}}{\E\{\,a(X)\,t_0(X,W) \mid G=0, S=1\}}.
+  \label{eq:wform}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+For the first term of \eqref{eq:psiT}, the tower property gives $\E_T(Y \mid G=1) = \E_T\{\E(Y \mid G=1, X, W, S=0) \mid G=1\}$, and Assumption~\ref{a:transport} replaces the inner regression by $m_1(X,W)$. For the second term, $\E_T(Y \mid G=0, X) = \E_T\{\E(Y \mid G=0, X, W, S=0) \mid G=0, X\} = \E_T\{m_0(X,W) \mid G=0, X\}$ by the same two steps, which gives \eqref{eq:gform}; Assumptions~\ref{a:pos1} and \ref{a:pos2} guarantee that $m_0$ is defined on the required support. For \eqref{eq:wform}, write the second term of \eqref{eq:gform} as a sum,
+\begin{align*}
+  &\sum_{x} \Pr(x \mid G=1, S=0) \sum_{w} m_0(x,w)\,\Pr(w \mid G=0, x, S=0) \\
+  &\qquad =\; \sum_{x,w} m_0(x,w)\,\Pr(x,w \mid G=0, S=0)\,\frac{\Pr(x \mid G=1, S=0)}{\Pr(x \mid G=0, S=0)} .
+\end{align*}
+By Bayes' rule, $\Pr(x \mid G=1,S=0)/\Pr(x \mid G=0,S=0) = a(x)\, \Pr(G=0 \mid S=0)/\Pr(G=1 \mid S=0)$ and $\Pr(x,w \mid G=0,S=0) = \Pr(x,w \mid G=0,S=1)\, t_0(x,w)\, \Pr(S=1 \mid G=0)/\Pr(S=0 \mid G=0)$. The two constants are absorbed by normalizing the weights to mean one within $G=0$, $S=1$, and $\sum_{x,w} m_0(x,w)\, a(x)\, t_0(x,w) \Pr(x,w \mid G=0, S=1) = \E\{a(X) t_0(X,W) Y \mid G=0, S=1\}$ by the tower property. The first term follows in the same way with $a \equiv 1$.
+\end{proof}
+
+\begin{remark}[Why $W$ is conditioned on but not balanced]\label{rem:tower}
+In a single population the non-allowable covariates are invisible to the estimand: by the tower property, $\E_S\{\E_S(Y \mid G=0, X) \mid G=1\} = \E_S[\E_S\{m_0(X,W) \mid G=0, X\} \mid G=1]$, so adding $W$ to the outcome model and averaging it over heterosexual adults' own distribution of $W$ given $X$ returns exactly $\psi_S$. The non-allowables matter only because the two populations differ in $\Pr(w \mid g, x)$. Conditioning on $W$ is thus a device for Assumption~\ref{a:transport}, not an adjustment that changes the disparity's meaning. The meaning changes only when $W$ is moved into the outer standardization, as in \eqref{eq:psieq}.
+\end{remark}
+
+\begin{remark}[Bias of transport on allowables alone]\label{rem:bias}
+If one instead transports the regressions $\mu_g^S(x) = \E(Y \mid G=g, X=x, S=1) = \sum_w m_g(x,w) \Pr(w \mid g, x, S=1)$ on $X$ only, the resulting quantity $\psi_T^{(X)} = \E_T\{\mu_1^S(X) \mid G=1\} - \E_T\{\mu_0^S(X) \mid G=1\}$ differs from $\psi_T$ by
+\begin{equation}
+  \psi_T^{(X)} - \psi_T \;=\; \sum_{x} \Pr(x \mid G=1, S=0) \sum_{w} \Bigl[\, m_1(x,w)\,\Delta_1(w \mid x) - m_0(x,w)\,\Delta_0(w \mid x) \Bigr],
+  \label{eq:bias}
+\end{equation}
+where $\Delta_g(w \mid x) = \Pr(w \mid g, x, S=1) - \Pr(w \mid g, x, S=0)$. The bias vanishes when socioeconomic position has the same within-group, within-$X$ distribution in the two populations, and it can be bounded by sensitivity analysis when $W$ is unmeasured in one source \citep{duong2023}.
+\end{remark}
+
+\section{Estimation}
+
+Let $i = 1, \dots, n$ index the stacked sample, with $S_i = 1$ for source respondents (weight $\omega_i = 1$, or the source survey weight if the source is itself a weighted survey) and $S_i = 0$ for NHIS respondents with sampling weight $\omega_i$. Three nuisance functions are estimated.
+
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+\item \emph{Outcome model.} $\hat m_g(x,w)$ from a logistic regression of $Y$ on $(X, W)$ fitted among source respondents in group $g$ (equivalently a single model with all $G$-by-covariate interactions).
+\item \emph{Participation model, within group.} For each $g$, a logistic regression of $S$ on $(X,W)$ fitted to the source respondents in group $g$ and the NHIS respondents in group $g$, with the NHIS rows weighted by $\omega_i$ \citep{ackerman2021}; $\hat t_g(x,w)$ is the fitted inverse odds \eqref{eq:odds}. Fitting within $g$ ensures that $W$ enters the weights without being balanced across groups.
+\item \emph{Target allowability model.} A survey-weighted logistic regression of $G$ on $X$ among NHIS respondents; $\hat a(x)$ is the fitted odds \eqref{eq:odds}.
+\end{enumerate}
+
+Writing $\mathcal{T}_g = \{i : S_i = 0, G_i = g\}$ and $\mathcal{S}_g = \{i : S_i = 1, G_i = g\}$, the three estimators of $\psi_T$ are as follows.
+
+\paragraph{G-computation.} The plug-in version of \eqref{eq:gform},
+\begin{equation}
+  \hat\psi_{\mathrm{gc}} \;=\; \frac{\sum_{i \in \mathcal{T}_1} \omega_i\, \hat m_1(X_i, W_i)}{\sum_{i \in \mathcal{T}_1} \omega_i}
+  \;-\; \frac{\sum_{i \in \mathcal{T}_0} \omega_i\, \hat a(X_i)\, \hat m_0(X_i, W_i)}{\sum_{i \in \mathcal{T}_0} \omega_i\, \hat a(X_i)} .
+  \label{eq:gc}
+\end{equation}
+Heterosexual predictions are evaluated at heterosexual NHIS respondents' own $(X_i, W_i)$ and re-weighted by $\hat a(X_i)$ to the sexual-minority distribution of allowables. The factor $\hat a(X_i)$ may be replaced by a second-stage regression of $\hat m_0(X_i, W_i)$ on $X_i$ among $\mathcal{T}_0$ whose predictions are averaged over $\mathcal{T}_1$, which is the nested-regression form of \citet{jackson2025}.
+
+\paragraph{Inverse-odds weighting.} The plug-in version of \eqref{eq:wform},
+\begin{equation}
+  \hat\psi_{\mathrm{iow}} \;=\; \frac{\sum_{i \in \mathcal{S}_1} \hat t_1(X_i,W_i)\, Y_i}{\sum_{i \in \mathcal{S}_1} \hat t_1(X_i,W_i)}
+  \;-\; \frac{\sum_{i \in \mathcal{S}_0} \hat a(X_i)\, \hat t_0(X_i,W_i)\, Y_i}{\sum_{i \in \mathcal{S}_0} \hat a(X_i)\, \hat t_0(X_i,W_i)} .
+  \label{eq:iow}
+\end{equation}
+
+\paragraph{Doubly robust estimator.} Combining the two,
+\begin{equation}
+\begin{aligned}
+  \hat\psi_{\mathrm{dr}} \;=\;&
+  \left[ \frac{\sum_{i \in \mathcal{T}_1} \omega_i\, \hat m_1(X_i,W_i)}{\sum_{i \in \mathcal{T}_1} \omega_i}
+       + \frac{\sum_{i \in \mathcal{S}_1} \hat t_1(X_i,W_i)\,\{Y_i - \hat m_1(X_i,W_i)\}}{\sum_{i \in \mathcal{S}_1} \hat t_1(X_i,W_i)} \right] \\
+  &- \left[ \frac{\sum_{i \in \mathcal{T}_0} \omega_i\, \hat a(X_i)\, \hat m_0(X_i,W_i)}{\sum_{i \in \mathcal{T}_0} \omega_i\, \hat a(X_i)}
+       + \frac{\sum_{i \in \mathcal{S}_0} \hat a(X_i)\, \hat t_0(X_i,W_i)\,\{Y_i - \hat m_0(X_i,W_i)\}}{\sum_{i \in \mathcal{S}_0} \hat a(X_i)\, \hat t_0(X_i,W_i)} \right],
+\end{aligned}
+\label{eq:dr}
+\end{equation}
+which is consistent for $\psi_T$ if the outcome model is correctly specified, or if the participation and target allowability models are, in the manner of the augmented estimators of \citet{dahabreh2020}. The estimand $\psi_T^{\mathrm{eq}}$ is estimated by the same formulas with $\mathcal{T}_0$ replaced by $\mathcal{T}_1$, $\hat a \equiv 1$ in the heterosexual term, and $\hat t_0$ refitted against sexual-minority NHIS respondents.
+
+\paragraph{Years, variance and missing income.} Year-specific estimates use the source cross-section and the NHIS file for the same year; pooled estimates stack the three years with NHIS weights divided by three so that the stacked weights sum to one adult population. Confidence intervals are obtained by a nonparametric bootstrap that resamples source respondents within strata of $G$ and year and resamples NHIS pseudo-PSUs within pseudo-strata, carrying the sampling weights. NHIS supplies ten multiply imputed values of family income; the analysis is repeated on each implicate and combined by Rubin's rules, with the bootstrap variance taken as the within-imputation component.
+
+\section{Relationship to the target study of Jackson et al.\ and the adherence-transport framework of Ross et al.}
+
+Two recent frameworks justify, from different starting points, the treatment of $W$ above: conditioned on for exchangeability across populations, averaged over each group's own target distribution, never balanced across groups.
+
+\subsection{The target study}
+
+\citet{jackson2025} define a disparity as the contrast that a hypothetical sampling study would measure. A \emph{standard population} ($T=1$) is chosen; members of each social group $R \in \{0,1\}$ are sampled so that, within the study, both groups follow the standard population's distribution of allowable covariates $A$; non-allowable covariates $N$ are left as they fall within each group; and the group-specific mean outcomes are compared. Because sampling does not alter the data-generating process, the contrast is descriptive. In our notation $R = G$, $A = X$, $N = W$, and the standard population is the sexual-minority adult population, so that their Design~1 disparity is $\psi_T$ in \eqref{eq:psiT} when the target study is drawn from the US population and $\psi_S$ in \eqref{eq:psiS} when it is drawn from the source population.
+
+Their Design~3 addresses exactly our situation: the outcome is observed in one population (their fully eligible population $Q^\dagger = 1$, our $S=1$) and the disparity is wanted in a different population ($Q^\dagger = 0$, our $S=0$). Their identification formula (their equation~24) is, in our notation,
+\begin{equation}
+  \tau_{D3}(g) \;=\; \E_{X \sim \Pr(x \mid S=0,\, T=1)}\Bigl[\, \E_{W \sim \Pr(w \mid G=g, X, S=0)}\bigl\{\, \E(Y \mid G=g, X, W, S=1) \bigr\} \Bigr],
+  \label{eq:jackson24}
+\end{equation}
+so that $\psi_T = \tau_{D3}(1) - \tau_{D3}(0)$ with $\Pr(x \mid S=0, T=1) = \Pr(x \mid G=1, S=0)$. The innermost expectation is the source regression $m_g$; the middle expectation averages the non-allowables over their distribution \emph{within group $g$ in the target population}; the outermost averages the allowables over the standard population. This is \eqref{eq:gform} term by term. Their independence assumption for Designs~2 and 3, $Y \indep Q^\dagger \mid R, N, A$, is Assumption~\ref{a:transport}, and they state that non-allowable covariates are chosen precisely to satisfy it; in their worked example the Design~3 analysis is described as one that balances age and sex (allowable) and \emph{accounts for} comorbidity and socioeconomic status (non-allowable). Their weighting estimator (their equation~25) multiplies the within-group inverse odds of being in the outcome-bearing population given $(N, A)$ by the standard-population odds given $A$ alone; these two factors are $t_g(x,w)$ and $a(x)$ in \eqref{eq:odds}, so their weighted estimator is \eqref{eq:wform}. Their five-step g-computation (fit $m_g$ in the outcome-bearing population; predict in the target population; regress the predictions on $A$ within group; predict; average over the standard population) is \eqref{eq:gc} with the second-stage regression in place of $\hat a$.
+
+Within this framework $\psi_T^{\mathrm{eq}}$ is the target-study disparity obtained by declaring socioeconomic position allowable, since allowables are balanced to the standard population. The choice between $\psi_T$ and $\psi_T^{\mathrm{eq}}$ is therefore a choice of allowability, not of model specification, and \citet{jackson2025} caution that making a covariate allowable when the path through it disadvantages the marginalized group understates the disparity.
+
+\subsection{Transport when participation alters a post-treatment variable}
+
+\citet{ross2025} consider transporting a treatment effect from a trial ($S=1$) to a target population ($S=0$) when trial participation changes a post-treatment mediator, adherence $Z$. With baseline covariates $V$ and potential outcomes $Y^a$ and $Z^a$, the standard transport condition $\E(Y^a \mid V, S=1) = \E(Y^a \mid V, S=0)$ fails because the path $S \to Z^a \to Y^a$ is open. Their remedy is to condition on the mediator: under
+\begin{equation}
+  \E(Y^a \mid V, Z^a, S=1) \;=\; \E(Y^a \mid V, Z^a, S=0)
+  \label{eq:rossA1}
+\end{equation}
+together with positivity on $(V, Z^a)$ and randomization of $A$ in the trial, the target mean under treatment $a$ is
+\begin{equation}
+  \E(Y^a \mid S=0) \;=\; \E\Bigl[\, \sum_{z} Q_{a,z}(V)\, \Pr(Z^a = z \mid V, S=0) \,\Big|\, S=0 \Bigr],
+  \label{eq:ross}
+\end{equation}
+where $Q_{a,z}(v) = \E(Y \mid A=a, Z=z, V=v, S=1)$ is the trial outcome regression by adherence status, with the mediator averaged over its distribution \emph{in the target population within treatment arm}, never balanced across arms. Because adherence is not observed in the target, they write $\Pr(Z^a=1 \mid V, S=0) = \delta_a(V)\, \Pr(Z^a=1 \mid V, S=1)$ and treat $\delta_a(V)$ as a sensitivity parameter; $\delta_a \equiv 1$ recovers the usual transport formula.
+
+Equation \eqref{eq:ross} has the structure of \eqref{eq:gform} with $A \leftrightarrow G$, $Z \leftrightarrow W$, $V \leftrightarrow X$ and $Q_{a,z}(v) \leftrightarrow m_g(x,w)$, and \eqref{eq:rossA1} is Assumption~\ref{a:transport}. Two features of the disparity setting make it easier than theirs. First, NHIS measures socioeconomic position, so $\Pr(w \mid g, x, S=0)$ is estimated directly and $\delta$ is identified rather than assumed: the quantity $\Delta_g(w \mid x)$ in \eqref{eq:bias} is the analogue of $\delta_a(V) - 1$, and transport on allowables alone corresponds to their $\delta \equiv 1$ case. Second, no randomization or no-unmeasured-confounding condition for $G$ is needed, because $\psi_T$ is a descriptive contrast rather than a causal effect of $G$; the only role of the group model is to standardize the allowables, which is why it is fitted on $X$ alone. The directions of dependence also differ, since in \citet{ross2025} participation causes the mediator whereas here socioeconomic position influences participation, but the identification argument uses only that the conditional regression transports and that the mediator distribution is taken from the target.
+
+\subsection{Summary of correspondences}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{p{4.1cm}p{4.3cm}p{4.3cm}}
+\toprule
+This analysis & \citet{jackson2025}, Design 3 & \citet{ross2025} \\
+\midrule
+Group $G$ & Social group $R$ & Treatment $A$ \\
+Allowables $X$ (age, sex, race) & Allowables $A$ & Baseline covariates $V$ \\
+Non-allowables $W$ (SES) & Non-allowables $N$ & Post-treatment adherence $Z$ \\
+Source survey $S=1$ & Fully eligible population $Q^\dagger=1$ & Trial $S=1$ \\
+Target NHIS $S=0$ & Different population $Q^\dagger=0$ & Target population $S=0$ \\
+Standard population: $G=1$ in target & $T=1$ & Whole target (ATE) \\
+Assumption \ref{a:transport} & Independence (11): $Y \indep Q^\dagger \mid R, N, A$ & Exchangeability given $(V, Z^a)$ \\
+$W$ averaged within $G$ in target & $N$ averaged within $R$ in $Q^\dagger=0$ & $Z^a$ averaged within arm in target \\
+$\Pr(w \mid g,x,S=0)$ observed & Observed & Unobserved; $\delta_a(V)$ sensitivity parameter \\
+Group model on $X$ only (standardization) & Sampling fractions on $A$ (balance) & Randomization of $A$ \\
+\bottomrule
+\end{tabular}
+\caption{Correspondence between the present estimand and the two frameworks.}
+\end{table}
+
+\bibliographystyle{unsrtnat}
+\begin{thebibliography}{99}
+
+\bibitem[Jackson(2021)]{jackson2021} Jackson JW. Meaningful causal decompositions in health equity research: definition, identification, and estimation through a weighting framework. \emph{Epidemiology}. 2021;32(2):282--290.
+
+\bibitem[Jackson et al.(2025)]{jackson2025} Jackson JW, Hsu YJ, Greer RC, Boonyasai RT, Howe CJ. The target study: a conceptual model and framework for measuring disparity. \emph{Sociological Methods \& Research}. 2025. doi:10.1177/00491241251314037.
+
+\bibitem[Ross et al.(2025)]{ross2025} Ross RK, D\'iaz I, Pitts AJ, Stuart EA, Rudolph KE. Transporting results from a trial to an external target population when trial participation impacts adherence. \emph{Epidemiology}. 2025. doi:10.1097/EDE.0000000000001925.
+
+\bibitem[Ackerman et al.(2021)]{ackerman2021} Ackerman B, Siddique J, Stuart EA, et al. Generalizing randomized trial findings to a target population using complex survey population data. \emph{Statistics in Medicine}. 2021;40(5):1101--1120.
+
+\bibitem[Dahabreh et al.(2020)]{dahabreh2020} Dahabreh IJ, Robertson SE, Steingrimsson JA, Stuart EA, Hern\'an MA. Extending inferences from a randomized trial to a new target population. \emph{Statistics in Medicine}. 2020;39(14):1999--2014.
+
+\bibitem[Duong et al.(2023)]{duong2023} Duong NQ, Pitts AJ, Kim S, Miles CH. Sensitivity analysis for transportability in multi-study, multi-outcome settings. arXiv:2301.02904. 2023.
+
+\end{thebibliography}
+
+\end{document}
