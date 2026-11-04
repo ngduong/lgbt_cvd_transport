@@ -11,6 +11,7 @@
 \renewcommand{\Pr}{\operatorname{P}}
 \newcommand{\indep}{\perp\!\!\!\perp}
 \DeclareMathOperator*{\argmin}{arg\,min}
+\newcommand{\by}[1]{\\[-2pt] &\qquad\qquad\text{\small[#1]}}
 
 \theoremstyle{definition}
 \newtheorem{assumption}{Assumption}
@@ -45,7 +46,19 @@ The parameter of interest is the disparity in the risk of incident CVD between s
   \psi_T \;=\; \E_T(Y \mid G=1) \;-\; \E_T\bigl\{\E_T(Y \mid G=0, X) \,\big|\, G=1\bigr\}.
   \label{eq:psiT}
 \end{equation}
-The second term is the mean risk that heterosexual adults would have if their age, sex and race/ethnicity distribution matched that of sexual-minority adults; no counterfactual intervention on $G$ or $W$ is implied, so $\psi_T$ is a descriptive contrast between similarly situated groups \citep{jackson2025}. It is the population analogue of the source-survey estimand
+The second term is the mean risk that heterosexual adults would have if their age, sex and race/ethnicity distribution matched that of sexual-minority adults; no counterfactual intervention on $G$ or $W$ is implied, so $\psi_T$ is a descriptive contrast between similarly situated groups \citep{jackson2025}.
+
+\paragraph{Reading the nested expectation.} The inner expectation in \eqref{eq:psiT} is a function of $x$ alone,
+\begin{equation}
+  r_0(x) \;=\; \E_T(Y \mid G=0, X=x),
+  \label{eq:r0}
+\end{equation}
+the CVD risk of heterosexual adults who have allowable profile $x$. The group label inside $r_0$ is fixed at $G=0$; nothing about sexual-minority adults enters it. The outer expectation then averages the function $r_0$ over a distribution of $X$, and the conditioning event $G=1$ says \emph{which} distribution: for discrete $X$,
+\begin{equation}
+  \E_T\{\,r_0(X) \mid G=1\} \;=\; \sum_x r_0(x)\,\Pr(X=x \mid G=1, S=0).
+  \label{eq:outer}
+\end{equation}
+So the outer $G=1$ does not change the risk function; it changes the weights $\Pr(x \mid G=1, S=0)$ that multiply it. In words: take every sexual-minority adult in the population, look up the heterosexual risk at that adult's age, sex and race, and average. Had the outer conditioning been $G=0$, the same function would have been averaged with heterosexual weights $\Pr(x \mid G=0, S=0)$, and by the law of total expectation $\E_T\{r_0(X) \mid G=0\} = \E_T(Y \mid G=0)$, the plain heterosexual mean. The difference between the two outer conditionings is exactly the age-sex-race standardization. The same reading applies to every nested expectation below: the innermost object is a function of the conditioning variables, and each outer conditioning event only selects the distribution over which that function is averaged. It is the population analogue of the source-survey estimand
 \begin{equation}
   \psi_S \;=\; \E_S(Y \mid G=1) \;-\; \E_S\bigl\{\E_S(Y \mid G=0, X) \,\big|\, G=1\bigr\},
   \label{eq:psiS}
@@ -62,7 +75,48 @@ assigns heterosexual adults the socioeconomic distribution of sexual-minority ad
   \psi_T - \psi_T^{\mathrm{eq}} \;=\; \E_T\Bigl[\, \E_T\{\,m_0(X,W) \mid G=1, X\} - \E_T\{\,m_0(X,W) \mid G=0, X\} \,\Big|\, G=1 \Bigr]
   \label{eq:pathway}
 \end{equation}
-is the portion of the disparity attributable to group differences in socioeconomic position within strata of allowable covariates. We report $\psi_T$ as the primary estimand and $\psi_T^{\mathrm{eq}}$ as a secondary, clearly labelled quantity. Year-specific estimands $\psi_{T,k}$ replace $\E_T$ and $\E_S$ by their year-$k$ versions; the pooled estimand treats the three cross-sections as one population.
+is the part of the disparity that exists because, at the same age, sex and race, sexual-minority adults have a different socioeconomic distribution than heterosexual adults. Its derivation is a chain of equalities; all expectations are in the target population and we write $m_0(x,w) = \E_T(Y \mid G=0, X=x, W=w)$ for this derivation (the two definitions coincide under Assumption~\ref{a:transport} below):
+Steps are justified in brackets: LTE = law of total expectation; def.\ = definition of the expectation or of $m_g$.
+\begin{align*}
+  \psi_T - \psi_T^{\mathrm{eq}}
+  &= \E_T(Y \mid G=1) - \E_T\bigl\{\E_T(Y \mid G=0, X) \mid G=1\bigr\} \\
+  &\qquad - \E_T(Y \mid G=1) + \E_T\bigl\{m_0(X,W) \mid G=1\bigr\}
+   \by{\eqref{eq:psiT}, \eqref{eq:psieq}} \\
+  &= \E_T\bigl\{m_0(X,W) \mid G=1\bigr\} - \E_T\bigl\{\E_T(Y \mid G=0, X) \mid G=1\bigr\}
+   \by{cancel} \\
+  &= \E_T\Bigl[\E_T\bigl\{m_0(X,W) \mid G=1, X\bigr\} \,\Big|\, G=1\Bigr]
+     - \E_T\bigl\{\E_T(Y \mid G=0, X) \mid G=1\bigr\}
+   \by{LTE on $X$, first term} \\
+  &= \E_T\Bigl[\E_T\bigl\{m_0(X,W) \mid G=1, X\bigr\} \,\Big|\, G=1\Bigr]
+     - \E_T\Bigl[\E_T\bigl\{m_0(X,W) \mid G=0, X\bigr\} \,\Big|\, G=1\Bigr]
+   \by{LTE on $W$, inner term} \\
+  &= \E_T\Bigl[\, \E_T\{m_0(X,W) \mid G=1, X\} - \E_T\{m_0(X,W) \mid G=0, X\} \,\Big|\, G=1 \Bigr]
+   \by{linearity}
+\end{align*}
+In the third line the inner expectation averages $W$ over sexual-minority adults with profile $X$; in the fourth, over heterosexual adults with the same profile; in the second term of the fourth line, $\E_T(Y \mid G=0, X) = \E_T\{m_0(X,W) \mid G=0, X\}$ is itself the law of total expectation applied within $\{G=0, X=x\}$. The bracket in the last line therefore compares the \emph{same} heterosexual risk function $m_0(x,\cdot)$ averaged over two socioeconomic distributions, and the outer expectation averages that comparison over the sexual-minority distribution of $X$.
+
+\paragraph{A worked example.} Take one allowable stratum $x$ (say women aged 50, NH White) and a binary $W$ (low income or not). Suppose the heterosexual risk function and the two socioeconomic distributions in that stratum are
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+ & $m_0(x, w)$ & $\Pr(W=w \mid G=0, x)$ & $\Pr(W=w \mid G=1, x)$ \\
+\midrule
+not low income ($w=0$) & 2.0\% & 0.80 & 0.60 \\
+low income ($w=1$)     & 4.0\% & 0.20 & 0.40 \\
+\bottomrule
+\end{tabular}
+\end{center}
+and suppose the sexual-minority risk function is $m_1(x,0) = 3.5\%$, $m_1(x,1) = 6.0\%$. Then, in this stratum,
+\begin{align*}
+  \E_T(Y \mid G=1, x)            &= 0.60 \times 3.5 + 0.40 \times 6.0 = 4.5\%, \\
+  \E_T\{m_0(X,W) \mid G=0, x\}   &= 0.80 \times 2.0 + 0.20 \times 4.0 = 2.4\%
+    \quad \text{(heterosexual SES)}, \\
+  \E_T\{m_0(X,W) \mid G=1, x\}   &= 0.60 \times 2.0 + 0.40 \times 4.0 = 2.8\%
+    \quad \text{(sexual-minority SES)}.
+\end{align*}
+The stratum-specific contributions are $\psi_T(x) = 4.5 - 2.4 = 2.1$ points and $\psi_T^{\mathrm{eq}}(x) = 4.5 - 2.8 = 1.7$ points, so expression \eqref{eq:pathway} contributes $2.8 - 2.4 = 0.4$ points. Those $0.4$ points arise only because low income is twice as common among sexual-minority adults in this stratum (40\% against 20\%) and low income doubles the risk; if the two groups had the same income distribution the contribution would be zero. The estimand $\psi_T$ keeps these $0.4$ points in the disparity because the excess of low income among sexual-minority adults is itself part of the inequity; $\psi_T^{\mathrm{eq}}$ removes them. With several strata, each stratum's numbers are combined with the weights $\Pr(x \mid G=1, S=0)$, as in \eqref{eq:outer}.
+
+We report $\psi_T$ as the primary estimand and $\psi_T^{\mathrm{eq}}$ as a secondary, clearly labelled quantity. Year-specific estimands $\psi_{T,k}$ replace $\E_T$ and $\E_S$ by their year-$k$ versions; the pooled estimand treats the three cross-sections as one population.
 
 \section{Identification}
 
@@ -113,16 +167,121 @@ Equivalently, with the \emph{transport odds} and \emph{target allowability odds}
 \end{proposition}
 
 \begin{proof}
-For the first term of \eqref{eq:psiT}, the tower property gives $\E_T(Y \mid G=1) = \E_T\{\E(Y \mid G=1, X, W, S=0) \mid G=1\}$, and Assumption~\ref{a:transport} replaces the inner regression by $m_1(X,W)$. For the second term, $\E_T(Y \mid G=0, X) = \E_T\{\E(Y \mid G=0, X, W, S=0) \mid G=0, X\} = \E_T\{m_0(X,W) \mid G=0, X\}$ by the same two steps, which gives \eqref{eq:gform}; Assumptions~\ref{a:pos1} and \ref{a:pos2} guarantee that $m_0$ is defined on the required support. For \eqref{eq:wform}, write the second term of \eqref{eq:gform} as a sum,
+Sums run over the supports of $X$ and $W$ given the conditioning event; $\Pr(\cdot \mid \cdot, S=0)$ is a target-population probability, for which the NHIS weighted sample stands in by Assumption~\ref{a:design}. Brackets justify each step: LTE = law of total expectation on the variable named; A$k$ = Assumption~$k$; def.\ = definition.
+
+\emph{Form \eqref{eq:gform}, first term.}
 \begin{align*}
-  &\sum_{x} \Pr(x \mid G=1, S=0) \sum_{w} m_0(x,w)\,\Pr(w \mid G=0, x, S=0) \\
-  &\qquad =\; \sum_{x,w} m_0(x,w)\,\Pr(x,w \mid G=0, S=0)\,\frac{\Pr(x \mid G=1, S=0)}{\Pr(x \mid G=0, S=0)} .
+  \E_T(Y \mid G=1)
+  &= \sum_{x,w} \E(Y \mid G=1, x, w, S=0)\,\Pr(x, w \mid G=1, S=0)
+    \by{LTE on $(X,W)$ within $\{G=1,S=0\}$} \\
+  &= \sum_{x,w} m_1(x,w)\,\Pr(x, w \mid G=1, S=0)
+    \by{A\ref{a:transport}; $m_1$ defined by A\ref{a:pos1}} \\
+  &= \E_T\{m_1(X,W) \mid G=1\}
+    \by{def.\ $\E_T$}
 \end{align*}
-By Bayes' rule, $\Pr(x \mid G=1,S=0)/\Pr(x \mid G=0,S=0) = a(x)\, \Pr(G=0 \mid S=0)/\Pr(G=1 \mid S=0)$ and $\Pr(x,w \mid G=0,S=0) = \Pr(x,w \mid G=0,S=1)\, t_0(x,w)\, \Pr(S=1 \mid G=0)/\Pr(S=0 \mid G=0)$. The two constants are absorbed by normalizing the weights to mean one within $G=0$, $S=1$, and $\sum_{x,w} m_0(x,w)\, a(x)\, t_0(x,w) \Pr(x,w \mid G=0, S=1) = \E\{a(X) t_0(X,W) Y \mid G=0, S=1\}$ by the tower property. The first term follows in the same way with $a \equiv 1$.
+
+\emph{Form \eqref{eq:gform}, second term.} Fix $x$ with $\Pr(x \mid G=1, S=0) > 0$; A\ref{a:pos2} gives $\Pr(G=0 \mid x, S=0) > 0$, so $\E_T(Y \mid G=0, X=x)$ exists, and
+\begin{align*}
+  \E_T(Y \mid G=0, X=x)
+  &= \sum_{w} \E(Y \mid G=0, x, w, S=0)\,\Pr(w \mid G=0, x, S=0)
+    \by{LTE on $W$ within $\{G=0, X=x, S=0\}$} \\
+  &= \sum_{w} m_0(x,w)\,\Pr(w \mid G=0, x, S=0)
+    \by{A\ref{a:transport}; $m_0$ defined by A\ref{a:pos1}} \\
+  &= \E_T\{m_0(X,W) \mid G=0, X=x\}
+    \by{def.\ $\E_T$}
+\end{align*}
+\begin{align*}
+  \E_T\{\E_T(Y \mid G=0, X) \mid G=1\}
+  &= \sum_x \E_T(Y \mid G=0, X=x)\,\Pr(x \mid G=1, S=0)
+    \by{def.\ outer $\E_T$} \\
+  &= \sum_x \E_T\{m_0(X,W) \mid G=0, X=x\}\,\Pr(x \mid G=1, S=0)
+    \by{previous display} \\
+  &= \E_T\bigl[\E_T\{m_0(X,W) \mid G=0, X\} \mid G=1\bigr]
+    \by{def.\ $\E_T$}
+\end{align*}
+Subtracting the second term from the first gives \eqref{eq:gform}.
+
+\emph{Two consequences of Bayes' rule.} Let $c_1 = \Pr(G=0 \mid S=0)/\Pr(G=1 \mid S=0)$ and $c_2 = \Pr(S=1 \mid G=0)/\Pr(S=0 \mid G=0)$; neither depends on $(x,w)$. For every $(x,w)$,
+\begin{align*}
+  \frac{\Pr(x \mid G=1, S=0)}{\Pr(x \mid G=0, S=0)}
+  &= \frac{\Pr(G=1 \mid x, S=0)\,\Pr(x \mid S=0)\,/\,\Pr(G=1 \mid S=0)}
+          {\Pr(G=0 \mid x, S=0)\,\Pr(x \mid S=0)\,/\,\Pr(G=0 \mid S=0)}
+   = a(x)\,c_1
+  \by{Bayes in numerator and denominator} \\
+  \Pr(x, w \mid G=0, S=0)
+  &= \frac{\Pr(S=0 \mid G=0, x, w)\,\Pr(x,w \mid G=0)}{\Pr(S=0 \mid G=0)}
+  \by{Bayes} \\
+  \Pr(x, w \mid G=0, S=1)
+  &= \frac{\Pr(S=1 \mid G=0, x, w)\,\Pr(x,w \mid G=0)}{\Pr(S=1 \mid G=0)}
+  \by{Bayes; positive by A\ref{a:pos1}} \\
+  \Pr(x, w \mid G=0, S=0)
+  &= \Pr(x, w \mid G=0, S=1)\;t_0(x,w)\;c_2
+  \by{divide the two previous lines}
+\end{align*}
+
+\emph{Form \eqref{eq:wform}, second term.}
+\begin{align*}
+  &\E_T\bigl[\E_T\{m_0(X,W) \mid G=0, X\} \mid G=1\bigr] \\
+  &\quad= \sum_x \Pr(x \mid G=1, S=0) \sum_w m_0(x,w)\,\Pr(w \mid G=0, x, S=0)
+    \by{def.\ $\E_T$ twice} \\
+  &\quad= \sum_{x,w} m_0(x,w)\,\Pr(w \mid G=0, x, S=0)\,\Pr(x \mid G=0, S=0)\,
+     \frac{\Pr(x \mid G=1, S=0)}{\Pr(x \mid G=0, S=0)}
+    \by{multiply and divide; A\ref{a:pos2}} \\
+  &\quad= \sum_{x,w} m_0(x,w)\,\Pr(x, w \mid G=0, S=0)\,\frac{\Pr(x \mid G=1, S=0)}{\Pr(x \mid G=0, S=0)}
+    \by{chain rule} \\
+  &\quad= c_1 c_2 \sum_{x,w} m_0(x,w)\,a(x)\,t_0(x,w)\,\Pr(x, w \mid G=0, S=1)
+    \by{the two Bayes identities above} \\
+  &\quad= c_1 c_2 \sum_{x,w} a(x)\,t_0(x,w)\,\E(Y \mid G=0, x, w, S=1)\,\Pr(x, w \mid G=0, S=1)
+    \by{def.\ $m_0$} \\
+  &\quad= c_1 c_2\,\E\{a(X)\,t_0(X,W)\,Y \mid G=0, S=1\}
+    \by{LTE on $(X,W)$ within $\{G=0,S=1\}$}
+\end{align*}
+To identify $c_1 c_2$, run the same chain with $m_0 \equiv 1$: the first line becomes $\sum_x \Pr(x \mid G=1, S=0) \sum_w \Pr(w \mid G=0, x, S=0) = 1$ and the last becomes $c_1 c_2\,\E\{a(X)\,t_0(X,W) \mid G=0, S=1\}$, so
+\[
+  c_1 c_2 = \frac{1}{\E\{a(X)\,t_0(X,W) \mid G=0, S=1\}},
+\]
+hence
+\[
+  \E_T\bigl[\E_T\{m_0(X,W) \mid G=0, X\} \mid G=1\bigr]
+  = \frac{\E\{a(X)\,t_0(X,W)\,Y \mid G=0, S=1\}}{\E\{a(X)\,t_0(X,W) \mid G=0, S=1\}},
+\]
+which is the second ratio in \eqref{eq:wform}.
+
+\emph{Form \eqref{eq:wform}, first term.} The same chain applies to $\E_T\{m_1(X,W) \mid G=1\} = \sum_{x,w} m_1(x,w)\Pr(x,w \mid G=1, S=0)$ with $G=1$ throughout and without the multiply-and-divide step, since no change of $X$-distribution is needed. The analogue of the last Bayes identity is $\Pr(x,w \mid G=1, S=0) = \Pr(x,w \mid G=1, S=1)\,t_1(x,w)\,c_3$ with $c_3 = \Pr(S=1 \mid G=1)/\Pr(S=0 \mid G=1)$, so
+\[
+  \E_T\{m_1(X,W) \mid G=1\} = c_3\,\E\{t_1(X,W)\,Y \mid G=1, S=1\},
+  \qquad c_3 = \frac{1}{\E\{t_1(X,W) \mid G=1, S=1\}},
+\]
+the second equality again from the chain with $m_1 \equiv 1$. Subtracting the two ratios gives \eqref{eq:wform}.
 \end{proof}
 
-\begin{remark}[Why $W$ is conditioned on but not balanced]\label{rem:tower}
-In a single population the non-allowable covariates are invisible to the estimand: by the tower property, $\E_S\{\E_S(Y \mid G=0, X) \mid G=1\} = \E_S[\E_S\{m_0(X,W) \mid G=0, X\} \mid G=1]$, so adding $W$ to the outcome model and averaging it over heterosexual adults' own distribution of $W$ given $X$ returns exactly $\psi_S$. The non-allowables matter only because the two populations differ in $\Pr(w \mid g, x)$. Conditioning on $W$ is thus a device for Assumption~\ref{a:transport}, not an adjustment that changes the disparity's meaning. The meaning changes only when $W$ is moved into the outer standardization, as in \eqref{eq:psieq}.
+\begin{remark}[Within one population, conditioning on $W$ changes nothing]\label{rem:tower}
+Consider the source population alone and let $\mu_0^S(x) = \E_S(Y \mid G=0, X=x)$ be the heterosexual risk given the allowable covariates only. Then for every $x$,
+\begin{equation}
+  \mu_0^S(x) \;=\; \E_S\{m_0(X,W) \mid G=0, X=x\},
+  \label{eq:tower-claim}
+\end{equation}
+and consequently the source estimand \eqref{eq:psiS} can be written with or without $W$ in the outcome model:
+\begin{equation}
+\begin{aligned}
+  \psi_S &= \E_S(Y \mid G=1) - \E_S\{\mu_0^S(X) \mid G=1\} \\
+         &= \E_S(Y \mid G=1) - \E_S\bigl[\E_S\{m_0(X,W) \mid G=0, X\} \mid G=1\bigr].
+\end{aligned}
+  \label{eq:tower-psi}
+\end{equation}
+\emph{Proof of \eqref{eq:tower-claim}.}
+\begin{align*}
+  \mu_0^S(x) = \E(Y \mid G=0, x, S=1)
+  &= \sum_w \E(Y \mid G=0, x, w, S=1)\,\Pr(w \mid G=0, x, S=1)
+    \by{LTE on $W$ within $\{G=0, X=x, S=1\}$} \\
+  &= \sum_w m_0(x,w)\,\Pr(w \mid G=0, x, S=1)
+    \by{def.\ \eqref{eq:m} of $m_0$} \\
+  &= \E_S\{m_0(X,W) \mid G=0, X=x\}
+    \by{def.\ $\E_S$}
+\end{align*}
+Equation \eqref{eq:tower-psi} follows by substituting \eqref{eq:tower-claim} inside the outer expectation $\E_S\{\cdot \mid G=1\}$. \qed
+
+The practical reading is this. Including $W$ in the heterosexual outcome model, and then averaging the predictions over heterosexual respondents' \emph{own} distribution of $W$ at each $x$, reproduces the $X$-only standardized disparity exactly; it does not create a ``direct effect'' and does not remove the socioeconomic part of the disparity. What would change the estimand is averaging $m_0(x,\cdot)$ over the \emph{sexual-minority} distribution of $W$, which is \eqref{eq:psieq}. Across two populations the identity \eqref{eq:tower-claim} is what fails: the source mixture $\sum_w m_0(x,w)\Pr(w \mid G=0, x, S=1)$ is not the target mixture $\sum_w m_0(x,w)\Pr(w \mid G=0, x, S=0)$ when the two surveys have different socioeconomic composition within group and stratum. Conditioning on $W$ is the device that lets the stratum-specific risks $m_0(x,w)$ cross from source to target (Assumption~\ref{a:transport}) so that the target's own mixture can be formed; Remark~\ref{rem:bias} quantifies what is lost without it.
 \end{remark}
 
 \begin{remark}[Bias of transport on allowables alone]\label{rem:bias}
