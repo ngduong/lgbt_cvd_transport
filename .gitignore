@@ -4,3 +4,8 @@ raw_data/
 .RData
 .Rproj.user/
 .DS_Store
+cache/
+tutorial_transport_disparity_files/
+*.aux
+*.log
+*.out
