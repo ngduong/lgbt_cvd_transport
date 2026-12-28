@@ -1,8 +1,6 @@
 ---
-title: "Transporting an allowability-standardized disparity: a step-by-step R tutorial"
-subtitle: "Sexual-minority vs heterosexual incident CVD, from a survey to the US adult population"
+title: "Transporting an allowability-standardized disparity: an R tutorial"
 author: ""
-date: "`r format(Sys.Date(), '%B %d, %Y')`"
 output:
   pdf_document:
     toc: true
@@ -20,7 +18,14 @@ geometry: margin=1in
 knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE, comment = "#>")
 options(digits = 4, width = 90)
 library(knitr)
-set.seed(2)
+```
+
+```{=latex}
+\newcommand{\ES}{\mathrm{E}_S}
+\newcommand{\ET}{\mathrm{E}_T}
+\newcommand{\PS}{\mathrm{P}_S}
+\newcommand{\PT}{\mathrm{P}_T}
+\newcommand{\why}[1]{\text{\small[#1]}}
 ```
 
 # What this tutorial does
@@ -41,110 +46,204 @@ The workflow has two stages:
 1. **Source stage.** Estimate the standardized disparity inside the source survey with outcome-allowability weights. This is what a survey-only analysis reports.
 2. **Transport stage.** Estimate $\psi_T$ in the US population with three estimators: g-computation, inverse-odds weighting, and a doubly robust combination.
 
-Every step is written out in plain code, one object at a time, with no helper functions, so that the logic is visible. The code is deliberately *not* compact.
+Section 2 gives the identification results behind each estimator, with proofs. The sections after it are the code. Every step is written out in plain code, one object at a time, with no helper functions, so that the logic is visible. The code is deliberately *not* compact.
 
-# Simulate the data
+# Identification
 
-We simulate a finite US adult population, then draw the two surveys from it. Because we know the data-generating mechanism we can compute the true $\psi_T$ and check the estimators against it.
+This section states what each estimator in the later sections targets, and why. The source disparity is a function of the source data alone (Result 1). The US disparity needs assumptions that link the two surveys (Results 2 to 4). Each proof is a chain of equalities with the reason for each step in brackets; LTE stands for the law of total expectation.
 
-## The US adult population
+## Notation
 
-```{r pop}
-N <- 1000000                                  # finite population size
+* $\ES$ and $\PS$ are expectations and probabilities in the population that the source survey represents; $\ET$ and $\PT$ are the same in the US population. Sums over $x$ and $w$ run over the values of $X$ and $W$.
+* $m_g(x,w) = \ES(Y \mid G=g, X=x, W=w)$ is the outcome regression in the source, for $g = 0, 1$.
 
-age  <- pmin(pmax(round(rnorm(N, 47, 17)), 18), 85)
-sex  <- factor(ifelse(rbinom(N, 1, 0.51) == 1, "Female", "Male"),
-               levels = c("Male", "Female"))
-race <- factor(sample(c("NH White", "NH Black", "Hispanic", "Other"), N,
-                      replace = TRUE, prob = c(0.60, 0.12, 0.18, 0.10)),
-               levels = c("NH White", "NH Black", "Hispanic", "Other"))
+The source disparity is the same contrast as $\psi_T$, with the source in place of the US population:
+$$
+\psi_S \;=\; \ES(Y \mid G=1) \;-\; \ES\bigl\{\ES(Y \mid G=0, X) \mid G=1\bigr\}.
+$$
+Three odds are used as weights:
+$$
+o(x) = \frac{\PS(G=1 \mid X=x)}{\PS(G=0 \mid X=x)}, \qquad
+a(x) = \frac{\PT(G=1 \mid X=x)}{\PT(G=0 \mid X=x)}, \qquad
+t_g(x,w) = \frac{\mathrm{P}(S=0 \mid G=g, x, w)}{\mathrm{P}(S=1 \mid G=g, x, w)}.
+$$
+The first two are the odds of being a sexual minority at allowable covariates $x$: $o(x)$ in the source (the outcome-allowability weight) and $a(x)$ in the US population (the target allowability odds). For the third, stack the two populations and let $S$ mark the one a person comes from; the transport odds $t_g(x,w)$ are the odds that a person in group $g$ with covariates $(x,w)$ comes from the US population.
 
-# sexual-minority identification is more common at younger ages (~8% overall)
-logit_lgbt <- -2.3 - 0.045 * (age - 45) + 0.20 * (sex == "Female") +
-              0.15 * (race == "Other")
-lgbt <- rbinom(N, 1, plogis(logit_lgbt))
+A nested expectation is read from the inside out. In $\ET\{\ET(Y \mid G=0, X) \mid G=1\}$ the inner part is a function of $x$, the heterosexual risk at allowable covariates $x$. The outer part averages that function over the distribution of $X$ among sexual-minority adults:
+$$
+\ET\bigl\{\ET(Y \mid G=0, X) \mid G=1\bigr\} \;=\; \sum_x \ET(Y \mid G=0, X=x)\,\PT(X=x \mid G=1).
+$$
+The outer $G=1$ does not change the risk function; it chooses the weights.
 
-# socioeconomic position: college degree and low income.
-# Sexual-minority adults have more low income at the same age, sex and race.
-minority <- race %in% c("NH Black", "Hispanic")
-college <- rbinom(N, 1, plogis(-0.5 - 0.6 * minority - 0.01 * (age - 45) + 0.1 * lgbt))
-lowinc  <- rbinom(N, 1, plogis(-1.0 - 1.2 * college + 0.6 * minority -
-                                 0.01 * (age - 45) + 0.8 * lgbt))
+## Assumptions
 
-pop <- data.frame(age, sex, race, lgbt, college, lowinc)
+* **(A1) Transportable outcome regression.** $\ET(Y \mid G=g, X=x, W=w) = m_g(x,w)$ for $g = 0, 1$. At the same group, allowable covariates and SES, the risk in the US population equals the risk in the source.
+* **(A2) The source covers the target.** $\PS(x, w \mid G=g) > 0$ whenever $\PT(x, w \mid G=g) > 0$.
+* **(A3) Overlap on the allowable covariates.** \mbox{$\PT(G=0 \mid X=x) > 0$} whenever \mbox{$\PT(X=x \mid G=1) > 0$}.
+* **(A4) Same measurement.** $G$, $X$ and $W$ are measured in the same way in the two surveys.
+* **(A5) Valid sampling weights.** Weighted means in the target survey estimate means in the US population.
+
+The proofs use A1 to A3. A4 and A5 let the two samples stand in for the two populations. No assumption about the causes of the disparity is needed, because $\psi_T$ is a descriptive contrast. A1 is plausible only with SES in the conditioning set, since SES affects both CVD risk and who is in the source. This is why SES enters the outcome and transport models although it is not in the standardization.
+
+## Result 1: the source disparity
+
+Suppose $\PS(G=0 \mid X=x) > 0$ whenever $\PS(X=x \mid G=1) > 0$. Then
+$$
+\ES\bigl\{\ES(Y \mid G=0, X) \mid G=1\bigr\}
+\;=\; \frac{\ES\{o(X)\,Y \mid G=0\}}{\ES\{o(X) \mid G=0\}}
+\;=\; \frac{\ES\{o(X)\,m_0(X,W) \mid G=0\}}{\ES\{o(X) \mid G=0\}}.
+$$
+The first form is the weighted mean used in Stage 1: heterosexual respondents weighted by $o(X)$. The second form is the outcome-model check at the end of Stage 1.
+
+*Proof.* By Bayes' rule, $\PS(x \mid G=g) = \PS(G=g \mid x)\,\PS(x)/\PS(G=g)$, so
+$$
+\frac{\PS(x \mid G=1)}{\PS(x \mid G=0)} \;=\; k\,o(x), \qquad k = \frac{\PS(G=0)}{\PS(G=1)},
+$$
+and $k$ does not depend on $x$. Then
+\begin{align*}
+&\ES\bigl\{\ES(Y \mid G=0, X) \mid G=1\bigr\} \\
+ &\qquad= \sum_x \ES(Y \mid G=0, x)\,\PS(x \mid G=1) && \why{definition} \\
+ &\qquad= k \sum_x o(x)\,\ES(Y \mid G=0, x)\,\PS(x \mid G=0) && \why{Bayes} \\
+ &\qquad= k\,\ES\bigl\{o(X)\,\ES(Y \mid G=0, X) \mid G=0\bigr\} && \why{definition} \\
+ &\qquad= k\,\ES\{o(X)\,Y \mid G=0\} && \why{LTE on $X$ within $G=0$}
+\end{align*}
+The same chain with $Y$ replaced by 1 gives $1 = k\,\ES\{o(X) \mid G=0\}$. Dividing removes $k$ and gives the first form. For the second form, LTE on $W$ within $\{G=0, X=x\}$ gives
+$$
+\ES(Y \mid G=0, X=x) \;=\; \sum_w m_0(x,w)\,\PS(w \mid G=0, x) \;=\; \ES\{m_0(X,W) \mid G=0, X=x\},
+$$
+so $\ES(Y \mid G=0, X)$ in the third step can be replaced by $\ES\{m_0(X,W) \mid G=0, X\}$, and LTE then gives $k\,\ES\{o(X)\,m_0(X,W) \mid G=0\}$.\ $\square$
+
+The second form says that putting SES in the heterosexual outcome model does not change the estimand, as long as the predictions are averaged over heterosexual respondents' own SES.
+
+## Two facts from Bayes' rule
+
+Both are used below. The constants $k_a$ and $k_g$ do not depend on $x$ or $w$, and they cancel because every estimator is a ratio.
+
+\begin{align*}
+\text{(B1)} \qquad & \frac{\PT(x \mid G=1)}{\PT(x \mid G=0)} = k_a\,a(x), & k_a &= \frac{\PT(G=0)}{\PT(G=1)}, \\[4pt]
+\text{(B2)} \qquad & \frac{\PT(x, w \mid G=g)}{\PS(x, w \mid G=g)} = k_g\,t_g(x,w), & k_g &= \frac{\mathrm{P}(S=1 \mid G=g)}{\mathrm{P}(S=0 \mid G=g)}.
+\end{align*}
+B1 is the Bayes step of Result 1, in the US population. For B2, Bayes' rule gives
+\begin{align*}
+\PT(x, w \mid G=g) &= \frac{\mathrm{P}(S=0 \mid g, x, w)\,\mathrm{P}(x, w \mid g)}{\mathrm{P}(S=0 \mid g)}, \\[4pt]
+\PS(x, w \mid G=g) &= \frac{\mathrm{P}(S=1 \mid g, x, w)\,\mathrm{P}(x, w \mid g)}{\mathrm{P}(S=1 \mid g)},
+\end{align*}
+and dividing the first by the second gives B2; A2 keeps the ratio finite. B2 moves an average from the US population to the source, within group: for any function $h(x,w)$,
+\begin{equation}
+\ET\{h(X,W) \mid G=g\} \;=\; \sum_{x,w} h(x,w)\,\PT(x, w \mid G=g) \;=\; k_g\,\ES\{t_g(X,W)\,h(X,W) \mid G=g\}.
+\label{eq:move}
+\end{equation}
+
+## Result 2: the outcome-regression form
+
+Under A1 to A3,
+$$
+\psi_T \;=\; \ET\{m_1(X,W) \mid G=1\} \;-\; \frac{\ET\{a(X)\,m_0(X,W) \mid G=0\}}{\ET\{a(X) \mid G=0\}}.
+$$
+Estimator A (g-computation) is the sample version: predictions from the source outcome models, averaged over the target survey.
+
+*Proof.* First term:
+\begin{align*}
+\ET(Y \mid G=1)
+ &= \sum_{x,w} \ET(Y \mid G=1, x, w)\,\PT(x, w \mid G=1) && \why{LTE on $(X,W)$} \\
+ &= \sum_{x,w} m_1(x,w)\,\PT(x, w \mid G=1) && \why{A1, A2} \\
+ &= \ET\{m_1(X,W) \mid G=1\} && \why{definition}
+\end{align*}
+Second term. Take $x$ with $\PT(x \mid G=1) > 0$. By A3 there are heterosexual adults at $x$, and by LTE on $W$, then A1 and A2,
+$$
+\ET(Y \mid G=0, X=x) \;=\; \sum_w m_0(x,w)\,\PT(w \mid G=0, x).
+$$
+Then
+\begin{align*}
+&\ET\bigl\{\ET(Y \mid G=0, X) \mid G=1\bigr\} \\
+ &\qquad= \sum_x \PT(x \mid G=1) \sum_w m_0(x,w)\,\PT(w \mid G=0, x) && \why{previous display} \\
+ &\qquad= k_a \sum_x a(x)\,\PT(x \mid G=0) \sum_w m_0(x,w)\,\PT(w \mid G=0, x) && \why{B1} \\
+ &\qquad= k_a \sum_{x,w} a(x)\,m_0(x,w)\,\PT(x, w \mid G=0) && \why{chain rule} \\
+ &\qquad= k_a\,\ET\{a(X)\,m_0(X,W) \mid G=0\} && \why{definition}
+\end{align*}
+The same chain with $m_0$ replaced by 1 gives $1 = k_a\,\ET\{a(X) \mid G=0\}$. Dividing removes $k_a$.\ $\square$
+
+In the first step of the second chain, the sum over $w$ uses $\PT(w \mid G=0, x)$: SES is averaged over heterosexual adults' own distribution in the US population. Only $X$ is moved to the sexual-minority distribution, which is why $a(x)$ depends on $x$ alone.
+
+## Result 3: the weighting form
+
+Under A1 to A3,
+$$
+\psi_T \;=\; \frac{\ES\{t_1(X,W)\,Y \mid G=1\}}{\ES\{t_1(X,W) \mid G=1\}}
+\;-\; \frac{\ES\{a(X)\,t_0(X,W)\,Y \mid G=0\}}{\ES\{a(X)\,t_0(X,W) \mid G=0\}}.
+$$
+Estimator B (inverse-odds weighting) is the sample version: source outcomes only, re-weighted.
+
+*Proof.* Start from Result 2 and apply \eqref{eq:move} to each piece. Because $m_g$ is the source regression of $Y$, LTE on $(X,W)$ within group $g$ in the source gives, for any function $q$, \mbox{$\ES\{q(X,W)\,m_g(X,W) \mid G=g\} = \ES\{q(X,W)\,Y \mid G=g\}$}. Then
+\begin{align*}
+\ET\{m_1 \mid G=1\} &= k_1\,\ES\{t_1\,m_1 \mid G=1\} = k_1\,\ES\{t_1\,Y \mid G=1\} && \why{\eqref{eq:move} with $h = m_1$; LTE} \\
+1 &= k_1\,\ES\{t_1 \mid G=1\} && \why{\eqref{eq:move} with $h = 1$} \\
+\ET\{a\,m_0 \mid G=0\} &= k_0\,\ES\{a\,t_0\,m_0 \mid G=0\} = k_0\,\ES\{a\,t_0\,Y \mid G=0\} && \why{\eqref{eq:move} with $h = a\,m_0$; LTE} \\
+\ET\{a \mid G=0\} &= k_0\,\ES\{a\,t_0 \mid G=0\} && \why{\eqref{eq:move} with $h = a$}
+\end{align*}
+Dividing the first line by the second, and the third by the fourth, removes $k_1$ and $k_0$ and gives the two ratios.\ $\square$
+
+Weights proportional to $t_g$ give the same ratios, so the sampling weights can be rescaled before the transport model is fitted.
+
+## Result 4: the doubly robust form
+
+Let $\tilde m_g$ be any outcome function and $\tilde t_g$ any positive weights, not necessarily the true $m_g$ and $t_g$. Define
+\begin{align*}
+D_1 &= \ET\{\tilde m_1 \mid G=1\} \;+\; \frac{\ES\{\tilde t_1\,(Y - \tilde m_1) \mid G=1\}}{\ES\{\tilde t_1 \mid G=1\}}, \\
+D_0 &= \frac{\ET\{a\,\tilde m_0 \mid G=0\}}{\ET\{a \mid G=0\}} \;+\; \frac{\ES\{a\,\tilde t_0\,(Y - \tilde m_0) \mid G=0\}}{\ES\{a\,\tilde t_0 \mid G=0\}}.
+\end{align*}
+Under A1 to A3, $D_1 - D_0 = \psi_T$ if $\tilde m_g = m_g$ for both groups, or if $\tilde t_g$ is proportional to $t_g$ for both groups. Estimator C is the sample version: the g-computation means plus weighted mean residuals from the source.
+
+*Proof.* If $\tilde m_g = m_g$, the residual $Y - m_g(X,W)$ has mean zero in the source at every $(g, x, w)$. By LTE both residual terms are then zero whatever the weights, and $D_1 - D_0$ is the expression in Result 2. If $\tilde t_g$ is proportional to $t_g$, LTE replaces $Y$ by $m_g$ in the residual terms, and \eqref{eq:move} with $h = m_1 - \tilde m_1$ and with $h = a\,(m_0 - \tilde m_0)$ turns them into
+$$
+\ET\{m_1 - \tilde m_1 \mid G=1\} \qquad \text{and} \qquad \frac{\ET\{a\,(m_0 - \tilde m_0) \mid G=0\}}{\ET\{a \mid G=0\}}.
+$$
+Adding the first terms of $D_1$ and $D_0$ cancels $\tilde m_1$ and $\tilde m_0$ and again leaves the expression in Result 2.\ $\square$
+
+The target allowability odds $a(x)$ must be right in both cases.
+
+# The data
+
+The tutorial uses two simulated data sets, one row per respondent, both drawn from the same simulated US adult population.
+
+| File | Survey | Variables |
+|---|---|---|
+| `tutorial_data/source.csv` | source | `age`, `sex`, `race`, `lgbt`, `college`, `lowinc`, `cvd` |
+| `tutorial_data/target.csv` | target | `age`, `sex`, `race`, `lgbt`, `college`, `lowinc`, `wt` |
+
+* `lgbt` is $G$ (1 = sexual minority, 0 = heterosexual).
+* `age`, `sex` and `race` are the allowable covariates $X$.
+* `college` (college degree) and `lowinc` (low income) are socioeconomic position $W$.
+* `cvd` is $Y$, incident CVD within one year (source only).
+* `wt` is the sampling weight $\omega$ (target only).
+
+```{r load}
+source <- read.csv("tutorial_data/source.csv")
+target <- read.csv("tutorial_data/target.csv")
+
+# reference categories: Male and NH White
+source$sex  <- factor(source$sex,  levels = c("Male", "Female"))
+target$sex  <- factor(target$sex,  levels = c("Male", "Female"))
+source$race <- factor(source$race, levels = c("NH White", "NH Black", "Hispanic", "Other"))
+target$race <- factor(target$race, levels = c("NH White", "NH Black", "Hispanic", "Other"))
+
+nrow(source); nrow(target); sum(target$wt)
 ```
 
-## The outcome mechanism
+Three features of the simulation matter for what follows.
 
-Incident CVD depends on age, sex, race, SES and sexual orientation, with the sexual-minority excess risk growing with age and larger among NH Black adults. The same mechanism applies to everyone in the population, which is what makes the outcome regression transportable once we condition on $G$, $X$ and $W$.
+* **The source is not representative within group.** It over-represents sexual-minority adults, younger adults, NH White adults and adults with a college degree and without low income, more so among sexual-minority respondents. It therefore differs from the US population in both $X$ and $W$.
+* **The target is a probability sample.** It over-samples racial and ethnic minority adults and older adults, as the NHIS does, and its sampling weights sum to about one million, the size of the simulated population.
+* **The outcome regression is transportable.** CVD risk depends on age, sex, race, SES and sexual orientation through the same mechanism for everyone, so the risk given $G$, $X$ and $W$ is the same in the source and in the US population (assumption A1 holds by construction). The sexual-minority excess risk grows with age and is larger among NH Black adults.
 
-```{r outcome-mechanism}
-cvd_logit <- function(d) {
-  with(d, -3.3 + 0.070 * (age - 45) - 0.35 * (sex == "Female") +
-          0.35 * (race == "NH Black") + 0.10 * (race == "Hispanic") -
-          0.10 * (race == "Other") + 0.80 * lowinc - 0.60 * college +
-          lgbt * (0.30 + 0.012 * (age - 45) + 0.30 * (race == "NH Black")))
-}
-```
-
-## The source survey
-
-The source survey over-recruits sexual-minority adults (by design), younger adults, NH White adults, and the better-off, more so among sexual-minority respondents. This makes the source differ from the US population in both $X$ and $W$, within group. Each adult is included independently with a known inclusion probability (Poisson sampling), so the realized sample size is close to the planned one.
-
-```{r source}
-n_source <- 100000
-score_source <- exp(0.9 * pop$lgbt - 0.02 * (pop$age - 45) -
-                    0.3 * (pop$race %in% c("Hispanic", "Other")) +
-                    1.0 * pop$college - 0.8 * pop$lowinc +
-                    0.8 * pop$lgbt * pop$college - 0.6 * pop$lgbt * pop$lowinc)
-prob_source <- pmin(1, n_source * score_source / sum(score_source))  # inclusion probability
-in_source   <- rbinom(N, 1, prob_source) == 1                           # Poisson sampling
-source <- pop[in_source, ]
-source$cvd <- rbinom(nrow(source), 1, plogis(cvd_logit(source)))
-source$S <- 1
-rownames(source) <- NULL
-nrow(source)
-```
-
-## The target survey (NHIS-like)
-
-The target survey over-samples minority and older adults, as NHIS does. Its sampling weight is the inverse of the inclusion probability, so the weights sum to the population size. It has no outcome.
-
-```{r target}
-n_target <- 20000
-score_target <- exp(0.8 * (pop$race != "NH White") + 0.4 * (pop$age >= 60))
-prob_target <- pmin(1, n_target * score_target / sum(score_target))  # inclusion probability
-in_target   <- rbinom(N, 1, prob_target) == 1                           # Poisson sampling
-target <- pop[in_target, ]
-target$wt <- 1 / prob_target[in_target]
-target$S  <- 0
-rownames(target) <- NULL
-nrow(target); sum(target$wt)
-```
-
-## The truth
-
-Because we generated the population we can compute $\psi_T$ exactly. The sexual-minority term is the mean risk among sexual-minority adults. The heterosexual term averages heterosexual risk over the heterosexual SES distribution within each age-sex-race stratum, then over the sexual-minority distribution of age, sex and race. The simplest way to do this is with the exact population odds of being a sexual minority given $X$, which play the role of the allowability weight.
+Because the data are simulated, the true disparity in the simulated population is known, and we can check the estimators against it.
 
 ```{r truth}
-risk <- plogis(cvd_logit(pop))
-is_lgbt <- pop$lgbt == 1
-odds_lgbt_given_x <- exp(logit_lgbt)          # P(G=1|x)/P(G=0|x), known here
-
-truth_lgbt <- mean(risk[is_lgbt])
-truth_het_standardized <- sum(odds_lgbt_given_x[!is_lgbt] * risk[!is_lgbt]) /
-                          sum(odds_lgbt_given_x[!is_lgbt])
-truth_psi_T <- truth_lgbt - truth_het_standardized
-
-# For contrast: the SES-equalized version gives heterosexual adults the
-# sexual-minority SES distribution (set G = 0 for sexual-minority adults).
-pop_lgbt_as_het <- pop[is_lgbt, ]; pop_lgbt_as_het$lgbt <- 0
-truth_psi_T_eq <- truth_lgbt - mean(plogis(cvd_logit(pop_lgbt_as_het)))
-
-round(100 * c(psi_T = truth_psi_T, psi_T_SES_equalized = truth_psi_T_eq), 2)
+truth_psi_T <- 0.02185042   # true psi_T
+round(100 * truth_psi_T, 2)
 ```
 
-Both truths are in percentage points of one-year CVD risk. The SES-equalized disparity is smaller because the sexual-minority group's higher rate of low income is removed from the contrast.
+The true value is in percentage points of one-year CVD risk. The script that generated the data and this value is `tutorial_data/simulate_tutorial_data.R`.
 
 # Describe the data before modelling
 
@@ -181,7 +280,8 @@ desc <- cbind(source_LGB = summ(s1, rep(1, nrow(s1))),
               source_het = summ(s0, rep(1, nrow(s0))),
               target_LGB = summ(t1, t1$wt),
               target_het = summ(t0, t0$wt))
-kable(round(desc, 1), caption = "Covariate distributions by group and survey (target columns survey-weighted).")
+cap <- "Covariate distributions by group and survey (target columns survey-weighted)."
+kable(round(desc, 1), caption = cap)
 ```
 
 Three things to notice. Within the source, sexual-minority respondents are younger and more often female than heterosexual respondents, so a crude comparison would be confounded by age. Sexual-minority respondents in the source are more often college educated than sexual-minority adults in the US, so the source is not representative within group. And in both surveys sexual-minority adults have more low income than heterosexual adults at the same age: this is the SES pathway that we keep in the disparity.
@@ -201,7 +301,7 @@ The crude disparity is near zero or negative because sexual-minority respondents
 
 ## Outcome-allowability weights
 
-We fit a model for group membership given the allowable covariates only, and give each heterosexual respondent a weight equal to the odds of being a sexual minority at their $X$. Sexual-minority respondents keep weight 1. After weighting, the heterosexual group has the sexual-minority distribution of age, sex and race. Note that SES is *not* in this model.
+We fit a model for group membership given the allowable covariates only, and give each heterosexual respondent a weight equal to the odds of being a sexual minority at their $X$. Sexual-minority respondents keep weight 1. After weighting, the heterosexual group has the sexual-minority distribution of age, sex and race. The fitted odds estimate $o(x)$ of Result 1. Note that SES is *not* in this model.
 
 ```{r allow-weights}
 allow_model <- glm(lgbt ~ age + I(age^2) + sex + race, family = binomial, data = source)
@@ -219,7 +319,8 @@ Check that the weights balance the allowable covariates and leave SES unbalanced
 bal <- cbind(LGB            = summ(s1, rep(1, nrow(s1))),
              het_unweighted = summ(s0, rep(1, nrow(s0))),
              het_weighted   = summ(s0, source$allow_w[source$lgbt == 0]))
-kable(round(bal, 1), caption = "Balance of allowable covariates after allowability weighting (source survey).")
+cap <- "Balance of allowable covariates after allowability weighting (source survey)."
+kable(round(bal, 1), caption = cap)
 ```
 
 ## Weighted (standardized) disparity in the source
@@ -232,33 +333,34 @@ round(100 * c(risk_LGB = std_lgbt, risk_het_standardized = std_het,
               source_standardized = source_disparity), 2)
 ```
 
-This is the source estimand $\psi_S$. It is not the US disparity, because the source's sexual-minority respondents are not representative of US sexual-minority adults.
+This is the source estimand $\psi_S$, computed with the first form in Result 1. It is not the US disparity, because the source's sexual-minority respondents are not representative of US sexual-minority adults.
 
 ## The same quantity by g-computation (optional check)
 
-The weighting and the outcome-model routes should agree in the source. The outcome model here includes SES; it does not change the estimand because heterosexual predictions are averaged over heterosexual respondents' own SES.
+The weighting and the outcome-model routes should agree in the source. The outcome model here includes SES; it does not change the estimand because heterosexual predictions are averaged over heterosexual respondents' own SES (the second form in Result 1).
 
 ```{r source-gcomp}
 out_model_het <- glm(cvd ~ age + I(age^2) + sex + race + college + lowinc,
                      family = binomial, data = source[source$lgbt == 0, ])
-pred_het_own <- predict(out_model_het, newdata = source[source$lgbt == 0, ], type = "response")
+pred_het_own <- predict(out_model_het, newdata = source[source$lgbt == 0, ],
+                        type = "response")
 std_het_gcomp <- wmean(pred_het_own, source$allow_w[source$lgbt == 0])
 round(100 * c(weighting = std_het, g_computation = std_het_gcomp), 2)
 ```
 
 # Stage 2: transport to the US population
 
-## Overview of the three ingredients
+## Overview of the three components
 
-| Ingredient | Fitted on | Covariates | Role |
+| Component | Fitted on | Covariates | Role |
 |---|---|---|---|
 | Outcome models $m_1(x,w)$, $m_0(x,w)$ | source, by group | $X$ and $W$ | predict risk; transportable by assumption |
 | Transport odds $t_1$, $t_0$ | stacked source + target, **within group**, target rows weighted by $\omega$ | $X$ and $W$ | re-weight source rows to the target within group |
 | Target allowability odds $a(x)$ | target, survey-weighted | $X$ only | standardize heterosexual adults to the US sexual-minority $X$ distribution |
 
-SES is in the first two ingredients (for transport) and absent from the third (so it is never balanced across groups).
+SES is in the first two components (for transport) and absent from the third (so it is never balanced across groups).
 
-## Ingredient 1: outcome models in the source
+## Component 1: outcome models in the source
 
 ```{r outcome-models}
 m1_model <- glm(cvd ~ age + I(age^2) + sex + race + college + lowinc,
@@ -269,9 +371,9 @@ round(coef(m1_model), 3)
 round(coef(m0_model), 3)
 ```
 
-## Ingredient 2: transport odds, fitted within group
+## Component 2: transport odds, fitted within group
 
-Stack the sexual-minority rows of both surveys, give the target rows their sampling weights (rescaled to the source sample size so the fitted probabilities are not pushed to the boundary), and fit a model for being in the source. The inverse odds $(1 - p)/p$ for a source row is proportional to the ratio of target to source density at that row's $(X, W)$. Repeat for heterosexual rows.
+Stack the sexual-minority rows of both surveys, give the target rows their sampling weights (rescaled to the source sample size so the fitted probabilities are not pushed to the boundary), and fit a model for being in the source. The inverse odds $(1 - p)/p$ for a source row is proportional to the ratio of target to source density at that row's $(X, W)$ (fact B2). Repeat for heterosexual rows.
 
 ```{r transport-weights-lgbt}
 keep <- c("age", "sex", "race", "college", "lowinc")
@@ -305,7 +407,7 @@ The coefficients of the selection model show which characteristics are over-repr
 round(cbind(LGB = coef(sel1_model), heterosexual = coef(sel0_model)), 3)
 ```
 
-## Ingredient 3: target allowability odds
+## Component 3: target allowability odds
 
 This model uses the target survey with its sampling weights and the allowable covariates only. For heterosexual adults in the target it gives the odds of being a sexual minority at their age, sex and race, which is the weight that moves the heterosexual $X$ distribution to the sexual-minority $X$ distribution in the US.
 
@@ -319,7 +421,7 @@ summary(target$a[target$lgbt == 0])
 
 ## Estimator A: g-computation
 
-Predict risk for target rows with the source outcome models, at each respondent's own covariates. Average the sexual-minority predictions with the sampling weights. Average the heterosexual predictions with the sampling weights times the target allowability odds.
+Predict risk for target rows with the source outcome models, at each respondent's own covariates. Average the sexual-minority predictions with the sampling weights. Average the heterosexual predictions with the sampling weights times the target allowability odds. This is the sample version of Result 2.
 
 ```{r gcomp}
 tl <- target[target$lgbt == 1, ]
@@ -336,7 +438,7 @@ round(100 * c(risk_LGB = gc_lgbt, risk_het_standardized = gc_het, psi_gcomp = ps
 
 ## Estimator B: inverse-odds weighting
 
-Use only source outcomes. Sexual-minority rows get the transport odds. Heterosexual rows get the transport odds times the target allowability odds evaluated at their own $X$.
+Use only source outcomes. Sexual-minority rows get the transport odds. Heterosexual rows get the transport odds times the target allowability odds evaluated at their own $X$. This is the sample version of Result 3.
 
 ```{r iow}
 sl <- source[source$lgbt == 1, ]
@@ -356,7 +458,7 @@ round(100 * c(risk_LGB = iow_lgbt, risk_het_standardized = iow_het, psi_iow = ps
 
 ## Estimator C: doubly robust
 
-Start from the g-computation means and add the weighted mean residual of the outcome model in the source. If the outcome model is right the residual term is centred at zero; if the weights are right the residual term corrects a wrong outcome model.
+Start from the g-computation means and add the weighted mean residual of the outcome model in the source. If the outcome model is right the residual term is centred at zero; if the weights are right the residual term corrects a wrong outcome model (Result 4).
 
 ```{r dr}
 resid_lgbt <- sl$cvd - predict(m1_model, newdata = sl, type = "response")
@@ -380,151 +482,3 @@ kable(results, caption = "Disparity in one-year CVD risk, percentage points.")
 ```
 
 The source-standardized disparity and the transported disparity differ because US sexual-minority adults are older, and the sexual-minority excess risk rises with age. The three transported estimators agree with each other and with the truth up to sampling error.
-
-# Two ways to get this wrong
-
-## Wrong way 1: transport on allowable covariates only
-
-Leave SES out of the outcome and selection models. The outcome model is then a mix over the *source's* SES distribution, which is richer than the US within group, so the transported risks are too low.
-
-```{r wrong-xonly}
-m1_x <- glm(cvd ~ age + I(age^2) + sex + race, family = binomial, data = sl)
-m0_x <- glm(cvd ~ age + I(age^2) + sex + race, family = binomial, data = sh)
-psi_gcomp_xonly <- wmean(predict(m1_x, newdata = tl, type = "response"), tl$wt) -
-                   wmean(predict(m0_x, newdata = th, type = "response"), th$wt * th$a)
-round(100 * c(psi_gcomp_xonly = psi_gcomp_xonly, truth = truth_psi_T), 2)
-```
-
-## Wrong way 2: predict both groups at sexual-minority covariates
-
-Keep SES in the outcome model but evaluate the heterosexual model at the *sexual-minority* target rows. This balances SES across groups and estimates the SES-equalized disparity $\psi_T^{\mathrm{eq}}$, a direct-effect-like quantity, not $\psi_T$.
-
-```{r wrong-eq}
-psi_gcomp_eq <- wmean(predict(m1_model, newdata = tl, type = "response"), tl$wt) -
-                wmean(predict(m0_model, newdata = tl, type = "response"), tl$wt)
-round(100 * c(psi_gcomp_SES_equalized = psi_gcomp_eq, truth_SES_equalized = truth_psi_T_eq,
-              truth_psi_T = truth_psi_T), 2)
-```
-
-It is a legitimate secondary estimand if that is the question, but it must be labelled as such.
-
-# Repeated samples: do the estimators centre on the truth?
-
-A single pair of surveys can land a standard error or two away from the truth. To see that the three transported estimators are unbiased, and that the two wrong ways are not, we keep the population fixed and redraw both surveys 20 times, re-running the whole pipeline each time. The loop repeats the code above step by step.
-
-```{r montecarlo}
-R <- 20
-mc <- matrix(NA, R, 5, dimnames = list(NULL, c("gcomp", "iow", "dr", "xonly", "ses_equalized")))
-
-for (r in 1:R) {
-  # draw the two surveys again from the same population
-  in_s <- rbinom(N, 1, prob_source) == 1
-  src_r <- pop[in_s, ]
-  src_r$cvd <- rbinom(nrow(src_r), 1, plogis(cvd_logit(src_r)))
-  in_t <- rbinom(N, 1, prob_target) == 1
-  tgt_r <- pop[in_t, ]
-  tgt_r$wt <- 1 / prob_target[in_t]
-  sl_r <- src_r[src_r$lgbt == 1, ]; sh_r <- src_r[src_r$lgbt == 0, ]
-  tl_r <- tgt_r[tgt_r$lgbt == 1, ]; th_r <- tgt_r[tgt_r$lgbt == 0, ]
-
-  # ingredient 1: outcome models, with SES (correct) and without (wrong way 1)
-  m1_r  <- glm(cvd ~ age + I(age^2) + sex + race + college + lowinc, family = binomial, data = sl_r)
-  m0_r  <- glm(cvd ~ age + I(age^2) + sex + race + college + lowinc, family = binomial, data = sh_r)
-  m1x_r <- glm(cvd ~ age + I(age^2) + sex + race, family = binomial, data = sl_r)
-  m0x_r <- glm(cvd ~ age + I(age^2) + sex + race, family = binomial, data = sh_r)
-
-  # ingredient 2: transport odds within group
-  st1 <- rbind(data.frame(sl_r[, keep], S = 1, w = 1),
-               data.frame(tl_r[, keep], S = 0, w = tl_r$wt * nrow(sl_r) / sum(tl_r$wt)))
-  st0 <- rbind(data.frame(sh_r[, keep], S = 1, w = 1),
-               data.frame(th_r[, keep], S = 0, w = th_r$wt * nrow(sh_r) / sum(th_r$wt)))
-  f1 <- glm(S ~ age + I(age^2) + sex + race + college + lowinc, family = quasibinomial, data = st1, weights = w)
-  f0 <- glm(S ~ age + I(age^2) + sex + race + college + lowinc, family = quasibinomial, data = st0, weights = w)
-  p1 <- predict(f1, newdata = sl_r, type = "response"); t1_r <- (1 - p1) / p1
-  p0 <- predict(f0, newdata = sh_r, type = "response"); t0_r <- (1 - p0) / p0
-
-  # ingredient 3: target allowability odds
-  fa <- glm(lgbt ~ age + I(age^2) + sex + race, family = quasibinomial, data = tgt_r, weights = wt / mean(wt))
-  pa_t <- predict(fa, newdata = th_r, type = "response"); a_t <- pa_t / (1 - pa_t)
-  pa_s <- predict(fa, newdata = sh_r, type = "response"); a_s <- pa_s / (1 - pa_s)
-
-  # estimators
-  g1 <- wmean(predict(m1_r, newdata = tl_r, type = "response"), tl_r$wt)
-  g0 <- wmean(predict(m0_r, newdata = th_r, type = "response"), th_r$wt * a_t)
-  mc[r, "gcomp"] <- g1 - g0
-  mc[r, "iow"]   <- wmean(sl_r$cvd, t1_r) - wmean(sh_r$cvd, t0_r * a_s)
-  mc[r, "dr"]    <- (g1 + wmean(sl_r$cvd - predict(m1_r, newdata = sl_r, type = "response"), t1_r)) -
-                    (g0 + wmean(sh_r$cvd - predict(m0_r, newdata = sh_r, type = "response"), t0_r * a_s))
-  mc[r, "xonly"] <- wmean(predict(m1x_r, newdata = tl_r, type = "response"), tl_r$wt) -
-                    wmean(predict(m0x_r, newdata = th_r, type = "response"), th_r$wt * a_t)
-  mc[r, "ses_equalized"] <- wmean(predict(m1_r, newdata = tl_r, type = "response"), tl_r$wt) -
-                            wmean(predict(m0_r, newdata = tl_r, type = "response"), tl_r$wt)
-}
-
-mc_summary <- rbind(mean_over_samples = colMeans(mc),
-                    sd_over_samples   = apply(mc, 2, sd),
-                    target_of_each    = c(truth_psi_T, truth_psi_T, truth_psi_T, truth_psi_T, truth_psi_T_eq))
-kable(round(100 * mc_summary, 2),
-      caption = "Twenty repeated survey draws from the same population (percentage points). The first three columns target psi_T; the last column targets the SES-equalized disparity; the fourth targets psi_T but misses it.")
-```
-
-The three correct estimators average close to $\psi_T$. Transport on allowables alone is biased downward because the source's within-group SES is more favourable than the US population's. The SES-equalized version is unbiased for its own estimand, which is not $\psi_T$.
-
-# Bootstrap confidence intervals
-
-A plain nonparametric bootstrap, resampling source rows within group and target rows with their weights, repeating the whole pipeline. With real NHIS data, resample PSUs within strata instead of rows. The number of replicates is kept small here so the document knits quickly.
-
-```{r bootstrap}
-B <- 50
-boot_gcomp <- numeric(B); boot_iow <- numeric(B); boot_dr <- numeric(B)
-
-for (b in 1:B) {
-  # resample
-  ib1 <- sample(which(source$lgbt == 1), replace = TRUE)
-  ib0 <- sample(which(source$lgbt == 0), replace = TRUE)
-  src_b <- source[c(ib1, ib0), ]
-  tgt_b <- target[sample.int(nrow(target), replace = TRUE), ]
-  sl_b <- src_b[src_b$lgbt == 1, ]; sh_b <- src_b[src_b$lgbt == 0, ]
-  tl_b <- tgt_b[tgt_b$lgbt == 1, ]; th_b <- tgt_b[tgt_b$lgbt == 0, ]
-
-  # ingredient 1: outcome models
-  m1_b <- glm(cvd ~ age + I(age^2) + sex + race + college + lowinc, family = binomial, data = sl_b)
-  m0_b <- glm(cvd ~ age + I(age^2) + sex + race + college + lowinc, family = binomial, data = sh_b)
-
-  # ingredient 2: transport odds within group
-  st1 <- rbind(data.frame(sl_b[, keep], S = 1, w = 1),
-               data.frame(tl_b[, keep], S = 0, w = tl_b$wt * nrow(sl_b) / sum(tl_b$wt)))
-  st0 <- rbind(data.frame(sh_b[, keep], S = 1, w = 1),
-               data.frame(th_b[, keep], S = 0, w = th_b$wt * nrow(sh_b) / sum(th_b$wt)))
-  f1 <- glm(S ~ age + I(age^2) + sex + race + college + lowinc, family = quasibinomial, data = st1, weights = w)
-  f0 <- glm(S ~ age + I(age^2) + sex + race + college + lowinc, family = quasibinomial, data = st0, weights = w)
-  p1 <- predict(f1, newdata = sl_b, type = "response"); t1_b <- (1 - p1) / p1
-  p0 <- predict(f0, newdata = sh_b, type = "response"); t0_b <- (1 - p0) / p0
-
-  # ingredient 3: target allowability odds
-  fa <- glm(lgbt ~ age + I(age^2) + sex + race, family = quasibinomial, data = tgt_b, weights = wt / mean(wt))
-  pa_t <- predict(fa, newdata = th_b, type = "response"); a_t <- pa_t / (1 - pa_t)
-  pa_s <- predict(fa, newdata = sh_b, type = "response"); a_s <- pa_s / (1 - pa_s)
-
-  # the three estimators
-  g1 <- wmean(predict(m1_b, newdata = tl_b, type = "response"), tl_b$wt)
-  g0 <- wmean(predict(m0_b, newdata = th_b, type = "response"), th_b$wt * a_t)
-  boot_gcomp[b] <- g1 - g0
-  boot_iow[b]   <- wmean(sl_b$cvd, t1_b) - wmean(sh_b$cvd, t0_b * a_s)
-  boot_dr[b]    <- (g1 + wmean(sl_b$cvd - predict(m1_b, newdata = sl_b, type = "response"), t1_b)) -
-                   (g0 + wmean(sh_b$cvd - predict(m0_b, newdata = sh_b, type = "response"), t0_b * a_s))
-}
-
-ci <- function(est, boots) c(estimate = est, se = sd(boots), quantile(boots, c(0.025, 0.975)))
-kable(round(100 * rbind(g_computation = ci(psi_gcomp, boot_gcomp),
-                        inverse_odds  = ci(psi_iow, boot_iow),
-                        doubly_robust = ci(psi_dr, boot_dr)), 2),
-      caption = "Transported disparity with bootstrap SE and percentile 95% CI (percentage points).")
-```
-
-# Using real data
-
-To run this on real data, replace the simulated `source` with the survey of interest and `target` with the NHIS Sample Adult file (variables `ORIENT_A`, `AGEP_A`, `SEX_A`, `HISPALLP_A`, `EDUCP_A`, `POVRATTC_A`, `WTFA_A`, `PSTRAT`, `PPSU`), harmonizing the categories of age, sex, race/ethnicity and SES across the two sources. The three model formulas and the arithmetic stay the same. Two practical points:
-
-* NHANES 2021-2023 elicits sexual identity only in a restricted-use file, so NHIS is the public target; check that sexual orientation is asked in a comparable way in the source survey, since self-administered modes yield much higher sexual-minority identification than interviewer-administered ones.
-* NHIS imputes family income for about a quarter of adults and supplies ten implicates; run the pipeline on each and combine by Rubin's rules.
