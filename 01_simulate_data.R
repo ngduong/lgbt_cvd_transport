@@ -37,7 +37,7 @@ simulate_transport_data <- function(N_pop        = 2e6,
                                     seed         = 2026) {
   set.seed(seed)
 
-  ## ---- 1. finite US adult population ---------------------------------------
+  ##1. finite US adult population
   age  <- pmin(pmax(round(rnorm(N_pop, 47, 17)), 18), 85)
   sex  <- factor(ifelse(rbinom(N_pop, 1, 0.51) == 1, "Female", "Male"),
                  levels = c("Male", "Female"))
@@ -51,7 +51,7 @@ simulate_transport_data <- function(N_pop        = 2e6,
 
   pop <- data.frame(id = seq_len(N_pop), age, sex, race, lgbt)
 
-  ## ---- 2. outcome model (shared by source and population -> transportable) --
+  ##2. outcome model (shared by source and population -> transportable)
   ## logit P(incident CVD = 1 | age, sex, race, lgbt, year)
   ## Effect modification: LGBT excess risk grows with age and is larger among
   ## NH Black adults, so the disparity depends on the standard population.
@@ -65,7 +65,7 @@ simulate_transport_data <- function(N_pop        = 2e6,
   }
   risk <- function(d, year, g) { d$lgbt <- g; plogis(cvd_logit(d, year)) }
 
-  ## ---- 3. source survey: repeated cross-sections -----------------------------
+  ##3. source survey: repeated cross-sections
   ## selection favours LGBT (~x2.5 odds), younger and NH White adults
   s_src <- exp(0.9 * lgbt - 0.020 * (age - 45) -
                  0.30 * (race %in% c("Hispanic", "Other")))
@@ -78,7 +78,7 @@ simulate_transport_data <- function(N_pop        = 2e6,
   }))
   rownames(source) <- NULL
 
-  ## ---- 4. NHANES-like target survey with sampling weights -------------------
+  ##4. NHANES-like target survey with sampling weights
   ## over-sample NH Black / Hispanic / Other and adults 60+
   s_tgt <- exp(0.8 * (race != "NH White") + 0.4 * (age >= 60))
   pi_tgt <- n_target * s_tgt / sum(s_tgt)        # approx. inclusion prob.
@@ -90,7 +90,7 @@ simulate_transport_data <- function(N_pop        = 2e6,
   target$psu    <- sample(1:2,  n_target, replace = TRUE)
   rownames(target) <- NULL
 
-  ## ---- 5. true target estimands -------------------------------------------
+  ##5. true target estimands
   ## LGBT-standardized disparity in the US LGBT population:
   ##   psi_T(year) = E_T[ m1(X) - m0(X) | lgbt = 1 ]
   pop_l <- pop[pop$lgbt == 1, ]

@@ -24,10 +24,10 @@
 ## consistent measurement of X, G across the two surveys.
 ## =============================================================================
 
-## ---- helpers ----------------------------------------------------------------
+## helpers
 wmean <- function(y, w) sum(w * y) / sum(w)
 
-## default model formulas (right-hand sides); edit to taste
+## default model formulas (right-hand sides)
 rhs_x <- "age + I(age^2) + sex + race"
 
 ## ---- 1. Outcome-allowability weights (within the source survey) --------------
